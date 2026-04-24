@@ -1,0 +1,830 @@
+import React, { useState, useEffect, useRef, useCallback } from "react";
+
+/* ==================== THEMES ==================== */
+const THEMES = {
+  1: {
+    name: "Home Sunset",
+    bg: "linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%)",
+    ui: "rgba(255, 255, 255, 0.9)", 
+    jersey: { primary: "#D6002A", secondary: "#000", text: "#fff" }, // Portland Red
+    crowd: ["#ff6b6b", "#ff4d4d", "#ffcccc", "#d32f2f"],
+    court: { floor: "#eecfa1", border: "#D6002A" }
+  },
+  2: {
+    name: "Sky Blue",
+    bg: "linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%)",
+    ui: "rgba(255, 255, 255, 0.9)",
+    jersey: { primary: "#0051ba", secondary: "#fff", text: "#fff" }, // Blue
+    crowd: ["#4da6ff", "#0051ba", "#b3d9ff", "#003366"],
+    court: { floor: "#e0d6cc", border: "#0051ba" }
+  },
+  3: {
+    name: "Fresh Grass",
+    bg: "linear-gradient(120deg, #d4fc79 0%, #96e6a1 100%)",
+    ui: "rgba(255, 255, 255, 0.9)",
+    jersey: { primary: "#007a33", secondary: "#fff", text: "#fff" }, // Celtics Green
+    crowd: ["#33cc33", "#007a33", "#ccffcc", "#004d20"],
+    court: { floor: "#e6e6bb", border: "#007a33" }
+  },
+  4: {
+    name: "Royal Lavender",
+    bg: "linear-gradient(to top, #c471f5 0%, #fa71cd 100%)",
+    ui: "rgba(255, 255, 255, 0.9)",
+    jersey: { primary: "#552583", secondary: "#fdb927", text: "#fdb927" }, // Lakers Purple
+    crowd: ["#aa80ff", "#552583", "#e6ccff", "#331144"],
+    court: { floor: "#e6ccb3", border: "#552583" }
+  }
+};
+
+const C = {
+  white: "#FFFFFF",
+  gold: "#ffd700",
+  red: "#ff4d4d",
+  green: "#00e676",
+};
+
+/* ==================== DEFAULT QUESTIONS ==================== */
+const DEFAULT_QUESTIONS = {
+  quarter1: [
+    { type: "meaning", question: 'מה הכוונה בביטוי "לשבור את הראש"?', options: ["להתאמץ מאוד כדי למצוא פתרון", "לכאוב בראש מאוד", "להיפגע בראש מנפילה", "לשכוח הכל פתאום"], correct: 0 },
+    { type: "meaning", question: 'מה הכוונה בביטוי "על קצה הלשון"?', options: ["לדבר בשקט מאוד", "כמעט נזכרתי אבל לא הצלחתי", "לאכול משהו חריף", "לדבר מהר מדי"], correct: 1 },
+    { type: "meaning", question: 'מה הכוונה בביטוי "ביד רמה"?', options: ["להרים את היד גבוה", "בקושי רב ובמאמץ", "בביטחון, בגאווה ובכוח", "בעזרת אנשים אחרים"], correct: 2 },
+    { type: "meaning", question: 'מה הכוונה בביטוי "לקחת ללב"?', options: ["להתעמל הרבה", "להתרגש ולהיפגע ממשהו שנאמר", "לאהוב מישהו מאוד", "לשמור סוד גדול"], correct: 1 },
+    { type: "meaning", question: 'מה הכוונה בביטוי "על ראש הגנב בוער הכובע"?', options: ["לגנב תמיד חם בראש", "מי שמשקר או פשע חושש שיתגלה ומסגיר את עצמו בהתנהגותו", "צריך לשים כובע אדום לגנבים", "הגנב שכח את הכובע שלו"], correct: 1 },
+    { type: "meaning", question: 'מה הכוונה בביטוי "אין עשן בלי אש"?', options: ["אי אפשר להדליק מדורה בלי גפרורים", "לכל שמועה או עניין יש בסיס כלשהו של אמת", "צריך להיזהר משריפות", "העשן תמיד מגיע לפני האש"], correct: 1 },
+  ],
+  quarter2: [
+    { type: "situation", question: "דנה למדה שעות רבות למבחן והתאמצה מאוד להבין את החומר. איזה ניב מתאים?", options: ["נפל לה האסימון", "שברה את הראש", "הרימה ראש", "הלכה על ביטחון"], correct: 1 },
+    { type: "situation", question: "יוסי סוף סוף הבין את תרגיל החשבון הקשה אחרי הרבה זמן. איזה ניב מתאים?", options: ["הרים ראש", "זרק כסף לפח", "נפל לו האסימון", "שם יד על הלב"], correct: 2 },
+    { type: "situation", question: "מיכל לא רצתה לבחור צד בריב בין שתי החברות שלה. איזה ניב מתאים?", options: ["הפכה את הקערה על פיה", "ישבה על הגדר", "לקחה ללב", "שמה יד על הלב"], correct: 1 },
+    { type: "situation", question: "רוני בזבז את כל דמי הכיס שלו על דברים מיותרים. איזה ניב מתאים?", options: ["ראה את האור בקצה המנהרה", "עשה מהזבוב פיל", "הכה בברזל בעודו חם", "זרק כסף לפח"], correct: 3 },
+    { type: "situation", question: "דני חייך לחבר שלו ואמר שהוא שמח בשבילו, אבל בלב קינא בו מאוד. איזה ניב מתאים?", options: ["אחד בפה וארבע בעיניים", "אחד בפה ואחד בלב", "פה מפיק מרגליות", "שמר על פה סגור"], correct: 1 },
+    { type: "situation", question: "יעל מאוד רצתה לאכול את העוגה האחרונה, אבל ידעה שהיא שמורה לאורחים והתאפקה. איזה פתגם מתאים?", options: ["טוב ציפור אחת ביד", "איזהו גיבור? הכובש את יצרו", "סוף מעשה במחשבה תחילה", "אל תסתכל בקנקן"], correct: 1 },
+  ],
+  quarter3: [
+    { type: "complete", question: 'השלימו את הניב: "לתפוס ___ בקרניו"', options: ["פיל", "זבוב", "שור", "דג"], correct: 2 },
+    { type: "complete", question: 'השלימו את הניב: "להכות בברזל בעודו ___"', options: ["קשה", "חם", "חדש", "ישן"], correct: 1 },
+    { type: "literal_or_idiom", question: '"נעמה שברה את הראש על החידה הקשה"\nניב או משמעות מילולית?', options: ["ניב — היא חשבה הרבה על החידה", "משמעות מילולית — היא נפגעה בראש"], correct: 0 },
+    { type: "literal_or_idiom", question: '"הילד שם יד על הלב ובדק את הדופק שלו"\nניב או משמעות מילולית?', options: ["ניב — הוא הבטיח משהו חשוב", "משמעות מילולית — הוא באמת נגע בלב שלו"], correct: 1 },
+    { type: "complete", question: 'השלימו: "אין הנחתום מעיד על ___"', options: ["לחמו", "קמחו", "תנורו", "עיסתו"], correct: 3 },
+    { type: "complete", question: 'השלימו: "מרוב ___ לא רואים את היער"', options: ["שיחים", "דובים", "עצים", "אנשים"], correct: 2 },
+  ],
+  quarter4: [
+    { type: "match", question: 'באיזה משפט הניב "טיפה בים" משתלב נכון?', options: ["התרומה הקטנה הייתה טיפה בים מול הסכום שהיה צריך", "ראיתי טיפה של מים שנפלה לתוך הים", "הטיפה בים הייתה מלוחה מאוד", "נפלה טיפה מהשמיים לים הגדול"], correct: 0 },
+    { type: "match", question: 'באיזה משפט הביטוי "סוף מעשה במחשבה תחילה" משתלב נכון?', options: ["סיימתי לחשוב ורק אז התחלתי לעבוד", "אבא אמר לי לתכנן לפני שמתחילים, כי סוף מעשה במחשבה תחילה", "חשבתי על הסוף של הסיפור לפני שקראתי", "המחשבה הראשונה שלי היא תמיד הנכונה ביותר"], correct: 1 },
+    { type: "match", question: 'באיזה משפט הניב "ענן שחור באופק" משתלב נכון?', options: ["השמיים היו מלאים בעננים כהים ויפים", "הענן השחור באופק הביא גשם חזק מאוד", "כשאבא איבד את העבודה, הרגשנו שיש ענן שחור באופק", "צבעתי ענן שחור גדול בציור שלי"], correct: 2 },
+    { type: "match", question: 'באיזה משפט הניב "חרוץ כמו נמלה" משתלב נכון?', options: ["הנמלה הקטנה הלכה לאט מאוד על הרצפה", "דני חרוץ כמו נמלה, הוא תמיד עובד קשה ולא מפסיק", "ראיתי נמלה חרוצה שאוכלת פירורים", "הנמלים חרוצות כי הן אוהבות סוכר"], correct: 1 },
+    { type: "match", question: 'באיזה משפט הניב "אבד עליו הכלח" משתלב נכון?', options: ["הטלפון הישן הזה כבר לא עובד, אבד עליו הכלח", "איבדתי את הכלח שהיה לי בתיק", "האוכל במקרר התקלקל ואבד עליו הכלח", "הכלח היה טעים מאוד בארוחת הצהריים"], correct: 0 },
+    { type: "match", question: 'באיזה משפט הניב "אבות אכלו בוסר ושיני בנים תקהינה" משתלב נכון?', options: ["הילדים אכלו פירות בוסר וכאבו להם השיניים", "האבא עשה מעשה רע והבן סובל בגללו - אבות אכלו בוסר ושיני בנים תקהינה", "צריך לצחצח שיניים אחרי שאוכלים בוסר", "הבנים אכלו יותר מהאבות ולכן כאבה להם הבטן"], correct: 1 },
+  ],
+};
+
+const DANI_FACTS = [
+  "דני אבדיה נולד בבית שמש 🇮🇱",
+  "דני נבחר במקום ה-9 בדראפט 🌟",
+  "דני שיחק בנבחרת ישראל בגיל 17 💪",
+  "דני ידוע בהגנה החזקה שלו 🏀",
+];
+
+const CORRECT_FEEDBACK = ["קליעה מדויקת 🏀", "אלוף", "בול בפנים", "יד של זהב", "סוויש", "רשת נקייה 🎯"];
+
+/* ==================== AI GENERATOR FUNCTION ==================== */
+async function generateAIQuestions(idiomsText) {
+  const apiKey = ""; // Runtime key
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+  const prompt = `אתה מחולל משחקים חינוכי. עבור הרשימה הבאה של ניבים/מושגים בעברית:
+  "${idiomsText}"
+  אנא צור שאלה רב-ברירה אחת לכל ניב/מושג על המשמעות שלו. 
+  הקפד לנסח את השאלה בצורה מעניינת (למשל "מה המשמעות של הביטוי...").
+  חובה לספק בדיוק 4 אפשרויות לכל שאלה (1 נכונה ו-3 שגויות אך הגיוניות ומבלבלות).
+  כתוב את הכל בעברית תקנית.`;
+
+  const payload = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+              type: "ARRAY",
+              items: {
+                  type: "OBJECT",
+                  properties: {
+                      question: { type: "STRING", description: "השאלה" },
+                      options: { type: "ARRAY", items: { type: "STRING" }, description: "מערך של בדיוק 4 תשובות" },
+                      correct: { type: "INTEGER", description: "האינדקס של התשובה הנכונה (0 עד 3)" }
+                  },
+                  required: ["question", "options", "correct"]
+              }
+          }
+      }
+  };
+
+  let delay = 1000;
+  for (let i = 0; i < 5; i++) {
+      try {
+          const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!textResponse) throw new Error("Empty response");
+          return JSON.parse(textResponse);
+      } catch (err) {
+          if (i === 4) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+      }
+  }
+}
+
+/* ==================== AUDIO ENGINE ==================== */
+function useAudio() {
+  const ctxRef = useRef(null);
+  
+  const init = () => {
+      if (!ctxRef.current) ctxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctxRef.current.state === "suspended") ctxRef.current.resume();
+  };
+
+  const playTone = (freq, type, duration) => {
+      init();
+      const c = ctxRef.current;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, c.currentTime);
+      g.gain.setValueAtTime(0.1, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.01, c.currentTime + duration);
+      o.connect(g).connect(c.destination);
+      o.start();
+      o.stop(c.currentTime + duration);
+  };
+
+  const playSwish = () => {
+      init();
+      const c = ctxRef.current;
+      const bufferSize = c.sampleRate * 0.5;
+      const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+      }
+      const noise = c.createBufferSource();
+      noise.buffer = buffer;
+      const filter = c.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1000;
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.2, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, c.currentTime + 0.5);
+      noise.connect(filter).connect(gain).connect(c.destination);
+      noise.start();
+      
+      setTimeout(() => {
+          playTone(400, 'triangle', 0.3);
+          playTone(600, 'sine', 0.3);
+      }, 100);
+  };
+
+  const playMiss = () => {
+      playTone(150, 'sawtooth', 0.4);
+      playTone(100, 'sawtooth', 0.4);
+  };
+
+  return { playSwish, playMiss, init };
+}
+
+/* ==================== BASKETBALL CONFETTI COMPONENT ==================== */
+function BasketballConfetti() {
+  const canvasRef = useRef(null);
+  
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    
+    const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    };
+    window.addEventListener('resize', resize);
+    resize();
+    
+    const particles = [];
+    
+    for(let i=0; i<60; i++) {
+        particles.push({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight - window.innerHeight,
+            r: Math.random() * 8 + 6,
+            vy: Math.random() * 2 + 1,
+            vx: Math.random() * 1 - 0.5,
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 0.1
+        });
+    }
+    
+    let animId;
+    const render = () => {
+        ctx.clearRect(0,0, canvas.width, canvas.height);
+        particles.forEach(p => {
+            p.y += p.vy;
+            p.x += p.vx;
+            p.rot += p.rotSpeed;
+            if (p.y > canvas.height + 20) p.y = -20;
+            
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            
+            ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI*2); 
+            ctx.fillStyle = "#ff8800"; ctx.fill();
+            ctx.strokeStyle = "#330000"; ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, -p.r); ctx.lineTo(0, p.r); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-p.r, 0); ctx.lineTo(p.r, 0); ctx.stroke();
+            
+            ctx.restore();
+        });
+        animId = requestAnimationFrame(render);
+    };
+    render();
+    
+    return () => {
+        window.removeEventListener('resize', resize);
+        cancelAnimationFrame(animId);
+    };
+  }, []);
+  
+  return <canvas ref={canvasRef} style={{position: 'fixed', top:0, left:0, width:'100%', height:'100%', pointerEvents:'none', zIndex: 0}} />;
+}
+
+/* ==================== CREDIT COMPONENT ==================== */
+function CreatorCredit() {
+  return (
+    <div style={{
+        position: "fixed",
+        bottom: "10px",
+        left: "10px",
+        fontSize: "14px",
+        color: "#333",
+        background: "rgba(255,255,255,0.8)",
+        padding: "6px 12px",
+        borderRadius: "15px",
+        zIndex: 9999,
+        pointerEvents: "none",
+        fontFamily: "'Fredoka', sans-serif",
+        fontWeight: 600,
+        boxShadow: "0 2px 8px rgba(0,0,0,0.15)"
+    }}>
+        יצרה באמצעות ai: מורן קמיל גלברג- הוראה מותאמת
+    </div>
+  );
+}
+
+/* ==================== CANVAS COMPONENT ==================== */
+function ShootingCanvas({ result, theme }) {
+  const canvasRef = useRef(null);
+  const requestRef = useRef();
+  const startTimeRef = useRef();
+  const crowdRef = useRef([]);
+
+  useEffect(() => {
+      const skinTones = ["#8d5524", "#c68642", "#e0ac69", "#f1c27d", "#ffdbac"];
+      const hairColors = ["#090806", "#2c1608", "#3b3024", "#4e433f", "#504444", "#a7856a", "#b89778"];
+      const newCrowd = [];
+      for (let r = 0; r < 5; r++) { 
+          for (let i = 0; i < 20; i++) {
+              newCrowd.push({
+                  x: 50 + i * 35 + (r % 2) * 15 + Math.random() * 10,
+                  y: 90 + r * 28 + Math.random() * 5,
+                  color: theme.crowd[Math.floor(Math.random() * theme.crowd.length)],
+                  skinColor: skinTones[Math.floor(Math.random() * skinTones.length)],
+                  hairColor: hairColors[Math.floor(Math.random() * hairColors.length)],
+                  offset: Math.random() * Math.PI * 2,
+                  scale: 0.9 + Math.random() * 0.2
+              });
+          }
+      }
+      crowdRef.current = newCrowd;
+  }, [theme]);
+
+  const animate = useCallback((time) => {
+      if (!startTimeRef.current && result) startTimeRef.current = time;
+      
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      
+      const W = 800, H = 500;
+      canvas.width = W; canvas.height = H;
+
+      let t = 0;
+      let mode = 'idle';
+      
+      if (result) {
+          const elapsed = time - startTimeRef.current;
+          t = Math.min(1, elapsed / 2000); 
+          mode = 'shoot';
+      } else {
+          startTimeRef.current = null;
+          t = (Date.now() % 1200) / 1200; 
+      }
+
+      ctx.fillStyle = "#f8f9fa"; ctx.fillRect(0, 0, W, H);
+      
+      let excitement = 0; 
+      if (mode === 'shoot' && result === 'score' && t > 0.6) excitement = (t - 0.6) * 2.5;
+      let disappointment = 0;
+      if (mode === 'shoot' && result === 'miss' && t > 0.7) disappointment = (t - 0.7) * 2.5;
+
+      crowdRef.current.forEach(p => {
+          let py = p.y;
+          let armUp = false;
+          let handsOnHead = false;
+
+          if (excitement > 0.1) {
+              const jump = Math.abs(Math.sin(Date.now() / 150 + p.offset)) * 20 * excitement;
+              py -= jump;
+              armUp = jump > 5;
+          } else if (disappointment > 0.1) {
+              py += 2 * disappointment;
+              handsOnHead = true;
+          }
+
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.ellipse(p.x, py, 12 * p.scale, 16 * p.scale, 0, 0, Math.PI*2); ctx.fill();
+          
+          const headY = py - 20 * p.scale;
+          ctx.fillStyle = p.skinColor;
+          ctx.beginPath(); ctx.arc(p.x, headY, 9 * p.scale, 0, Math.PI*2); ctx.fill();
+
+          ctx.fillStyle = p.hairColor;
+          ctx.beginPath(); ctx.arc(p.x, headY - 2, 9.5 * p.scale, Math.PI, 0); ctx.fill();
+
+          ctx.fillStyle = "#333";
+          const eyeOff = 3 * p.scale;
+          ctx.beginPath(); ctx.arc(p.x - eyeOff, headY - 1, 1.2, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.arc(p.x + eyeOff, headY - 1, 1.2, 0, Math.PI*2); ctx.fill();
+          
+          ctx.beginPath();
+          if (excitement > 0.2) {
+              ctx.arc(p.x, headY + 3, 2.5, 0, Math.PI); 
+          } else if (disappointment > 0.2) {
+              ctx.arc(p.x, headY + 5, 2.5, Math.PI, 0); 
+          } else {
+              ctx.moveTo(p.x - 2, headY + 4); ctx.lineTo(p.x + 2, headY + 4); 
+          }
+          ctx.stroke();
+
+          if (armUp) {
+              ctx.lineWidth = 2.5; ctx.strokeStyle = p.skinColor;
+              ctx.beginPath(); ctx.moveTo(p.x - 8, py - 5); ctx.lineTo(p.x - 12, py - 25); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(p.x + 8, py - 5); ctx.lineTo(p.x + 12, py - 25); ctx.stroke();
+          } else if (handsOnHead) {
+              ctx.lineWidth = 2.5; ctx.strokeStyle = p.skinColor;
+              ctx.beginPath(); ctx.moveTo(p.x - 8, py - 5); ctx.lineTo(p.x - 5, headY); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(p.x + 8, py - 5); ctx.lineTo(p.x + 5, headY); ctx.stroke();
+          }
+      });
+
+      ctx.fillStyle = theme.court.floor; ctx.fillRect(0, 400, W, 100);
+      ctx.fillStyle = theme.court.border; ctx.fillRect(0, 400, W, 8);
+      ctx.fillRect(600, 400, 200, 100); 
+
+      const HOOP_X = 700, HOOP_Y = 180;
+      ctx.fillStyle = "#444"; ctx.fillRect(HOOP_X + 30, 150, 20, 250); 
+      ctx.fillStyle = "white"; ctx.strokeStyle = "#333"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.rect(HOOP_X + 30, 120, 10, 100); ctx.fill(); ctx.stroke(); 
+      ctx.strokeStyle = "red"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(HOOP_X + 30, 180); ctx.lineTo(HOOP_X - 10, 180); ctx.stroke(); 
+      ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(HOOP_X - 10, 180); ctx.lineTo(HOOP_X + 10, 230); ctx.lineTo(HOOP_X + 30, 180); ctx.stroke();
+
+      const PX = 180, PY = 400;
+      let jumpY = 0;
+      let ballX = PX + 40, ballY = PY - 50;
+      let armTargetX = 0, armTargetY = 0;
+
+      if (mode === 'idle') {
+          const cycle = (Date.now() / 900) % 1; 
+          const bounce = Math.abs(Math.sin(cycle * Math.PI * 2));
+          ballY = PY - 15 - bounce * 70; 
+          ballX = PX + 50;
+          armTargetX = ballX; armTargetY = ballY - 10;
+      } 
+      else if (mode === 'shoot') {
+          if (t < 0.3) {
+              jumpY = 0; ballX = PX + 35; ballY = PY - 130; 
+              armTargetX = ballX; armTargetY = ballY;
+          } else if (t < 0.5) {
+              const jt = (t - 0.3) / 0.2;
+              jumpY = Math.sin(jt * Math.PI) * 80;
+              ballX = PX + 40; ballY = PY - 180 - jumpY; 
+              armTargetX = ballX; armTargetY = ballY;
+          } else {
+              const ft = (t - 0.5) / 0.5;
+              jumpY = Math.max(0, 80 * (1-ft)); 
+              
+              const startBX = PX + 40, startBY = PY - 260;
+              const peakX = (startBX + HOOP_X) / 2, peakY = 50;
+              const endBX = HOOP_X + 10, endBY = HOOP_Y + 10;
+              
+              const inv = 1 - ft;
+              ballX = inv*inv*startBX + 2*inv*ft*peakX + ft*ft*endBX;
+              ballY = inv*inv*startBY + 2*inv*ft*peakY + ft*ft*endBY;
+              
+              if (result === 'miss' && ft > 0.8) ballX += 40;
+              armTargetX = PX + 50; armTargetY = PY - 200 - jumpY;
+          }
+      }
+
+      ctx.save();
+      ctx.translate(PX, PY - jumpY);
+      
+      ctx.strokeStyle = "#333"; ctx.lineWidth = 14; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-10, -80); ctx.lineTo(-15, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(10, -80); ctx.lineTo(15, 0); ctx.stroke();
+      
+      ctx.fillStyle = theme.jersey.primary;
+      ctx.fillRect(-20, -140, 40, 70);
+      ctx.fillStyle = theme.jersey.text; ctx.font = "bold 24px Arial"; ctx.fillText("8", -7, -100);
+
+      ctx.fillStyle = "#e0ac69"; 
+      ctx.beginPath(); ctx.arc(0, -165, 20, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#220000"; 
+      ctx.beginPath(); ctx.arc(0, -170, 22, Math.PI, 0); ctx.fill();
+
+      ctx.fillStyle = "white";
+      ctx.beginPath(); ctx.arc(-7, -165, 4, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(7, -165, 4, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "black";
+      ctx.beginPath(); ctx.arc(-7, -165, 1.5, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(7, -165, 1.5, 0, Math.PI*2); ctx.fill();
+
+      ctx.strokeStyle = "#333"; ctx.lineWidth = 1.5; ctx.beginPath();
+      if (mode === 'shoot' && result === 'score' && t > 0.5) {
+          ctx.arc(0, -158, 4, 0, Math.PI); 
+      } else if (mode === 'shoot' && result === 'miss' && t > 0.5) {
+          ctx.arc(0, -154, 4, Math.PI, 0); 
+      } else {
+          ctx.moveTo(-3, -156); ctx.lineTo(3, -156); 
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = "#e0ac69"; ctx.lineWidth = 12; ctx.lineCap = "round";
+      const relX = armTargetX - PX;
+      const relY = armTargetY - (PY - jumpY);
+      ctx.beginPath(); ctx.moveTo(15, -130); ctx.lineTo(relX, relY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-15, -130); ctx.lineTo(-20, -80); ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "#ff8800";
+      ctx.beginPath(); ctx.arc(ballX, ballY, 15, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#552200"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(ballX, ballY, 15, 0, Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ballX-15, ballY); ctx.lineTo(ballX+15, ballY); ctx.stroke();
+
+      requestRef.current = requestAnimationFrame(animate);
+  }, [result, theme]);
+
+  useEffect(() => {
+      requestRef.current = requestAnimationFrame(animate);
+      return () => cancelAnimationFrame(requestRef.current);
+  }, [animate]);
+
+  return <canvas ref={canvasRef} style={{width: "100%", height: "100%", borderRadius: 20}} />;
+}
+
+/* ==================== GAME LOGIC ==================== */
+export default function BasketballGame() {
+  const [screen, setScreen] = useState("title"); 
+  const [quarter, setQuarter] = useState(1);
+  const [qIdx, setQIdx] = useState(0);
+  const [score, setScore] = useState({ player: 0, rival: 0 });
+  const [animState, setAnimState] = useState(null); 
+  const [locked, setLocked] = useState(false);
+  const [hasMissed, setHasMissed] = useState(false);
+  
+  // Game Questions State
+  const [gameQuestions, setGameQuestions] = useState(DEFAULT_QUESTIONS);
+  const [totalQuarters, setTotalQuarters] = useState(4);
+  
+  // Generator State
+  const [genInput, setGenInput] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [genError, setGenError] = useState("");
+
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+  
+  const audio = useAudio();
+  const theme = THEMES[quarter] || THEMES[1];
+  
+  const currentQList = gameQuestions[`quarter${quarter}`] || [];
+  const currentQ = currentQList[qIdx] || null;
+
+  // פונקציה חכמה לחזרה לדף הבית ולאיפוס כללי
+  const goHome = () => {
+      setScreen("title");
+      setQuarter(1);
+      setQIdx(0);
+      setScore({ player: 0, rival: 0 });
+      setAnimState(null);
+      setLocked(false);
+      setHasMissed(false);
+  };
+
+  const handleAnswer = (idx) => {
+      if (locked || !currentQ) return;
+      
+      const correct = idx === currentQ.correct;
+      
+      if (correct) {
+          setLocked(true);
+          const pointsToAdd = hasMissed ? 1 : 2; 
+          setScore(s => ({ ...s, player: s.player + pointsToAdd }));
+          audio.playSwish();
+          setAnimState('score');
+
+          setTimeout(() => {
+              setAnimState(null);
+              setLocked(false);
+              setHasMissed(false); 
+              if (qIdx + 1 < currentQList.length) {
+                  setQIdx(qIdx + 1);
+              } else {
+                  setScreen(quarter < totalQuarters ? "halftime" : "end");
+              }
+          }, 2500); 
+
+      } else {
+          setLocked(true);
+          setScore(s => ({ ...s, rival: s.rival + 2 })); 
+          audio.playMiss();
+          setAnimState('miss');
+          
+          setTimeout(() => {
+              setAnimState(null);
+              setLocked(false);
+              setHasMissed(true); 
+          }, 2000);
+      }
+  };
+
+  const nextQuarter = () => {
+      setQuarter(q => q + 1);
+      setQIdx(0);
+      setScreen("playing");
+  };
+
+  const handleGenerate = async () => {
+      if (!genInput.trim()) {
+          setGenError("אנא הכניסו לפחות כמה מילים או ניבים.");
+          return;
+      }
+      setIsGenerating(true);
+      setGenError("");
+
+      try {
+          const generatedArray = await generateAIQuestions(genInput);
+          if (!generatedArray || generatedArray.length === 0) {
+              throw new Error("לא נוצרו שאלות. נסו שוב.");
+          }
+
+          const newQuestions = { quarter1: [], quarter2: [], quarter3: [], quarter4: [] };
+          generatedArray.forEach((q, i) => {
+              const qNum = (i % 4) + 1;
+              newQuestions[`quarter${qNum}`].push(q);
+          });
+
+          let activeQuartersCount = 0;
+          for (let i = 1; i <= 4; i++) {
+              if (newQuestions[`quarter${i}`].length > 0) activeQuartersCount++;
+          }
+
+          setTotalQuarters(activeQuartersCount);
+          setGameQuestions(newQuestions);
+          
+          setScore({ player: 0, rival: 0 });
+          setQuarter(1);
+          setQIdx(0);
+          setScreen("playing");
+          audio.init();
+
+      } catch (err) {
+          console.error(err);
+          setGenError("הייתה בעיה ביצירת השאלות. אנא נסו שוב או בדקו את החיבור.");
+      } finally {
+          setIsGenerating(false);
+      }
+  };
+
+  const fontStyle = { fontFamily: "'Fredoka', sans-serif" };
+
+  const responsiveMain = {
+    ...styles.main,
+    // שימוש ברקע של דף הבית (THEMES[1]) עבור המחולל גם כן
+    background: (screen === "title" || screen === "generator") ? THEMES[1].bg : (theme ? theme.bg : THEMES[1].bg),
+    ...fontStyle,
+    flexDirection: isMobile ? "column-reverse" : "row", 
+    justifyContent: isMobile ? "flex-end" : "space-between",
+    padding: isMobile ? 10 : 20,
+    gap: isMobile ? 10 : 20
+  };
+
+  // כפתור חזור הביתה
+  const HomeButton = () => (
+      screen !== "title" && (
+          <button 
+              onClick={goHome}
+              style={{
+                  position: "fixed", top: "15px", right: "15px", zIndex: 9999,
+                  padding: "8px 16px", fontSize: "16px", borderRadius: "20px",
+                  border: "none", background: "rgba(255,255,255,0.95)", color: "#333",
+                  cursor: "pointer", fontFamily: "'Fredoka', sans-serif", fontWeight: 700,
+                  boxShadow: "0 4px 10px rgba(0,0,0,0.15)", display: "flex", alignItems: "center", gap: "8px"
+              }}
+          >
+              🏠 <span style={{display: isMobile ? "none" : "inline"}}>דף הבית</span>
+          </button>
+      )
+  );
+
+  // --- SCREENS ---
+
+  if (screen === "title") return (
+      <div style={{...styles.main, background: THEMES[1].bg, ...fontStyle}}>
+          <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+          <BasketballConfetti />
+          <CreatorCredit />
+          <h1 style={{
+              fontSize: isMobile ? 50 : 80, color: C.red, marginBottom: 10,
+              textShadow: "4px 4px 0px rgba(0,0,0,0.1), -2px -2px 0px white",
+              fontWeight: 700, zIndex: 1, textAlign: "center"
+          }}>קולעים לסל</h1>
+          <h2 style={{fontSize: isMobile ? 24 : 35, color: "#555", marginTop: 0, fontWeight: 600, zIndex: 1, textAlign: "center"}}>משחק ניבים ופתגמים</h2>
+          
+          <div style={{display: "flex", flexDirection: isMobile ? "column" : "row", gap: "20px", zIndex: 1, marginTop: "20px"}}>
+              <button onClick={() => {
+                  audio.init(); 
+                  setGameQuestions(DEFAULT_QUESTIONS);
+                  setTotalQuarters(4);
+                  setQuarter(1); setQIdx(0); setScore({player:0, rival:0});
+                  setScreen("playing");
+              }} style={styles.btn}>התחל משחק</button>
+              
+              <button onClick={() => setScreen("generator")} style={{...styles.btn, background: C.red}}>צור משחק משלך (מחולל)</button>
+          </div>
+      </div>
+  );
+
+  if (screen === "generator") return (
+      <div style={{...styles.main, background: THEMES[1].bg, ...fontStyle}}>
+          <HomeButton />
+          <CreatorCredit />
+          <div style={{
+              background: "rgba(255,255,255,0.95)", padding: "30px", borderRadius: "20px", 
+              boxShadow: "0 10px 30px rgba(0,0,0,0.1)", maxWidth: "600px", width: "90%", zIndex: 1,
+              display: "flex", flexDirection: "column", gap: "15px"
+          }}>
+              {/* צבע הכותרת הותאם לאדום של דף הבית */}
+              <h2 style={{textAlign: "center", margin: 0, color: C.red, fontSize: "32px"}}>מחולל המשחקים ה-חכם! 🧠</h2>
+              <p style={{textAlign: "center", fontSize: "18px", margin: "0 0 10px 0"}}>
+                  הכניסו לכאן מילים, ניבים או פתגמים חדשים (אפשר עם פסיקים או שורות חדשות). המערכת תייצר עבורכם שאלות ותשובות אוטומטית!
+              </p>
+              
+              <textarea 
+                  value={genInput} 
+                  onChange={(e) => setGenInput(e.target.value)}
+                  placeholder="לדוגמה: יצא קרח מכאן ומכאן, טמן ידו בצלחת, עקב אכילס..."
+                  style={{
+                      width: "100%", height: "150px", padding: "15px", borderRadius: "10px",
+                      border: "2px solid #ccc", fontSize: "18px", fontFamily: "'Fredoka', sans-serif",
+                      resize: "none", boxSizing: "border-box"
+                  }}
+                  disabled={isGenerating}
+              />
+              
+              {genError && <div style={{color: "red", fontWeight: "bold", textAlign: "center"}}>{genError}</div>}
+              
+              <div style={{display: "flex", gap: "15px", justifyContent: "center"}}>
+                  <button onClick={goHome} style={{...styles.btn, background: "#888", padding: "15px 30px", fontSize: "20px", marginTop: 0}} disabled={isGenerating}>חזור</button>
+                  <button onClick={handleGenerate} style={{...styles.btn, background: C.red, color: "white", padding: "15px 30px", fontSize: "20px", marginTop: 0}} disabled={isGenerating}>
+                      {isGenerating ? "מייצר קסמים... ⏳" : "צור משחק עכשיו! ✨"}
+                  </button>
+              </div>
+          </div>
+      </div>
+  );
+
+  if (screen === "halftime") return (
+      <div style={{...styles.main, background: theme.bg, ...fontStyle}}>
+          <HomeButton />
+          <CreatorCredit />
+          <h1>סוף רבע {quarter}</h1>
+          <h2>{score.player} - {score.rival}</h2>
+          <p style={{textAlign: "center", padding: "0 20px"}}>{DANI_FACTS[(quarter-1) % 4]}</p>
+          <button onClick={nextQuarter} style={styles.btn}>לרבע הבא</button>
+      </div>
+  );
+
+  if (screen === "end") return (
+      <div style={{...styles.main, background: "gold", ...fontStyle}}>
+          <HomeButton />
+          <CreatorCredit />
+          {score.player > score.rival && <BasketballConfetti />}
+          <h1>המשחק נגמר</h1>
+          <h2>תוצאה סופית: {score.player} - {score.rival}</h2>
+          <button onClick={goHome} style={{...styles.btn, zIndex: 2000}}>משחק חדש</button>
+      </div>
+  );
+
+  if (!currentQ) return <div style={styles.main}>טוען...</div>;
+
+  return (
+      <div style={responsiveMain}>
+          <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+          <HomeButton />
+          <CreatorCredit />
+          
+          {/* Right/Bottom: Questions */}
+          <div style={{
+              flex: 1, background: theme.ui, borderRadius: 20, padding: isMobile ? 15 : 20, 
+              margin: isMobile ? "0" : 10, display: "flex", flexDirection: "column", 
+              justifyContent: "center", width: "100%", height: isMobile ? "auto" : "100%",
+              overflowY: "auto", zIndex: 10
+          }}>
+              <div style={styles.scoreboard}>
+                  <div>יריב: {score.rival}</div>
+                  <div style={{color: C.red, fontWeight: 900}}>רבע {quarter} מתוך {totalQuarters}</div>
+                  <div>דני: {score.player}</div>
+              </div>
+              
+              <h2 style={{textAlign: "center", fontSize: isMobile ? 20 : 28, marginBottom: isMobile ? 10 : 20}}>{currentQ.question}</h2>
+              <div style={{display: "flex", flexDirection: "column", gap: isMobile ? 8 : 10}}>
+                  {currentQ.options.map((opt, i) => (
+                      <button 
+                          key={`${quarter}-${qIdx}-${i}`} 
+                          onClick={(e) => {
+                              e.currentTarget.blur();
+                              handleAnswer(i);
+                          }}
+                          style={{
+                              padding: isMobile ? 12 : 15, fontSize: isMobile ? 18 : 22, 
+                              borderRadius: 15, border: "2px solid #eee",
+                              /* אם נבחרה תשובה נכונה וזה השלב בו קולעים (animState === 'score'), הרקע ירוק. 
+                                 אם ענו שגוי (animState === 'miss'), שום דבר לא משנה צבע ונשאר לבן! */
+                              background: (locked && i === currentQ.correct && animState === 'score') ? "#81c784" : "white",
+                              color: "#333", cursor: locked ? "default" : "pointer",
+                              fontFamily: "'Fredoka', sans-serif", fontWeight: 600,
+                              transform: locked && i === currentQ.correct && animState === 'score' ? "scale(1.02)" : "scale(1)",
+                              transition: "all 0.3s",
+                              WebkitTapHighlightColor: "transparent"
+                          }}
+                      >
+                          {opt}
+                      </button>
+                  ))}
+              </div>
+              {locked && <div style={{textAlign: "center", fontSize: isMobile ? 18 : 24, fontWeight: "bold", marginTop: isMobile ? 10 : 20, color: animState === 'score' ? "green" : "red"}}>
+                  {animState === 'score' ? CORRECT_FEEDBACK[0] : "נסו שוב (נקודה אחת)"}
+              </div>}
+          </div>
+
+          {/* Left/Top: Canvas */}
+          <div style={{
+              flex: isMobile ? "0 0 35vh" : 1.5, width: "100%", margin: isMobile ? "0" : 10, 
+              borderRadius: 20, overflow: "hidden", border: "5px solid white", 
+              boxShadow: "0 10px 30px rgba(0,0,0,0.15)", zIndex: 5
+          }}>
+              <ShootingCanvas result={animState} theme={theme} />
+          </div>
+      </div>
+  );
+}
+
+const styles = {
+  main: {
+      height: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
+      fontFamily: "'Fredoka', sans-serif", flexDirection: "column", direction: "rtl", 
+      gap: 20, boxSizing: "border-box", position: "relative"
+  },
+  btn: {
+      padding: "20px 50px", fontSize: 28, borderRadius: 50, border: "none", 
+      background: "#333", color: "white", cursor: "pointer", marginTop: 20,
+      fontFamily: "'Fredoka', sans-serif", fontWeight: 700,
+      boxShadow: "0 4px 10px rgba(0,0,0,0.2)"
+  },
+  scoreboard: {
+      display: "flex", justifyContent: "space-between", fontSize: 24, fontWeight: "bold",
+      background: "rgba(0,0,0,0.05)", padding: 15, borderRadius: 15, marginBottom: 20
+  }
+};
