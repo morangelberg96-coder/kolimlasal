@@ -23,17 +23,33 @@
         button {
             -webkit-tap-highlight-color: transparent;
         }
-        /* הסתרת פס הגלילה לשאלות במובייל ליופי, אך השארת היכולת לגלול */
-        .questions-container::-webkit-scrollbar {
+        /* עיצוב פס הגלילה */
+        .scrollable-container::-webkit-scrollbar {
             width: 8px;
         }
-        .questions-container::-webkit-scrollbar-track {
+        .scrollable-container::-webkit-scrollbar-track {
             background: rgba(0,0,0,0.05);
             border-radius: 10px;
         }
-        .questions-container::-webkit-scrollbar-thumb {
+        .scrollable-container::-webkit-scrollbar-thumb {
             background: rgba(0,0,0,0.2);
             border-radius: 10px;
+        }
+        
+        /* עיצוב שדות קלט של פאנל המורה */
+        .teacher-input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: 2px solid #ddd;
+            font-size: 16px;
+            font-family: 'Fredoka', sans-serif;
+            box-sizing: border-box;
+            transition: all 0.3s;
+        }
+        .teacher-input:focus {
+            border-color: #ff4d4d;
+            outline: none;
         }
     </style>
 </head>
@@ -132,63 +148,6 @@
         ];
 
         const CORRECT_FEEDBACK = ["קליעה מדויקת 🏀", "אלוף", "בול בפנים", "יד של זהב", "סוויש", "רשת נקייה 🎯"];
-
-        /* ==================== AI GENERATOR FUNCTION ==================== */
-        async function generateAIQuestions(idiomsText) {
-          const apiKey = ""; // Runtime key expected if using API properly, leaving blank as requested for generic HTML
-          // Note: Without an API key, this fetch will fail in a real environment. 
-          // If you want this to work, you'll need to provide a valid Gemini API key here.
-          if(!apiKey) {
-              throw new Error("מפתח API חסר. לא ניתן לייצר שאלות.");
-          }
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
-
-          const prompt = `אתה מחולל משחקים חינוכי. עבור הרשימה הבאה של ניבים/מושגים בעברית:
-          "${idiomsText}"
-          אנא צור שאלה רב-ברירה אחת לכל ניב/מושג על המשמעות שלו. 
-          הקפד לנסח את השאלה בצורה מעניינת (למשל "מה המשמעות של הביטוי...").
-          חובה לספק בדיוק 4 אפשרויות לכל שאלה (1 נכונה ו-3 שגויות אך הגיוניות ומבלבלות).
-          כתוב את הכל בעברית תקנית.`;
-
-          const payload = {
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                  responseMimeType: "application/json",
-                  responseSchema: {
-                      type: "ARRAY",
-                      items: {
-                          type: "OBJECT",
-                          properties: {
-                              question: { type: "STRING", description: "השאלה" },
-                              options: { type: "ARRAY", items: { type: "STRING" }, description: "מערך של בדיוק 4 תשובות" },
-                              correct: { type: "INTEGER", description: "האינדקס של התשובה הנכונה (0 עד 3)" }
-                          },
-                          required: ["question", "options", "correct"]
-                      }
-                  }
-              }
-          };
-
-          let delay = 1000;
-          for (let i = 0; i < 5; i++) {
-              try {
-                  const res = await fetch(url, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify(payload)
-                  });
-                  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                  const data = await res.json();
-                  const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
-                  if (!textResponse) throw new Error("Empty response");
-                  return JSON.parse(textResponse);
-              } catch (err) {
-                  if (i === 4) throw err;
-                  await new Promise(r => setTimeout(r, delay));
-                  delay *= 2;
-              }
-          }
-        }
 
         /* ==================== AUDIO ENGINE ==================== */
         function useAudio() {
@@ -562,10 +521,10 @@
           const [gameQuestions, setGameQuestions] = useState(DEFAULT_QUESTIONS);
           const [totalQuarters, setTotalQuarters] = useState(4);
           
-          // Generator State
-          const [genInput, setGenInput] = useState("");
-          const [isGenerating, setIsGenerating] = useState(false);
-          const [genError, setGenError] = useState("");
+          // Builder (Teacher Mode) State
+          const [customQs, setCustomQs] = useState([]);
+          const [newQ, setNewQ] = useState({ q: "", c: "", w1: "", w2: "", w3: "" });
+          const [builderError, setBuilderError] = useState("");
 
           const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
@@ -581,7 +540,6 @@
           const currentQList = gameQuestions[`quarter${quarter}`] || [];
           const currentQ = currentQList[qIdx] || null;
 
-          // פונקציה חכמה לחזרה לדף הבית ולאיפוס כללי
           const goHome = () => {
               setScreen("title");
               setQuarter(1);
@@ -635,53 +593,62 @@
               setScreen("playing");
           };
 
-          const handleGenerate = async () => {
-              if (!genInput.trim()) {
-                  setGenError("אנא הכניסו לפחות כמה מילים או ניבים.");
+          // --- TEACHER BUILDER LOGIC ---
+          const handleAddCustomQ = () => {
+              if (!newQ.q.trim() || !newQ.c.trim() || !newQ.w1.trim() || !newQ.w2.trim() || !newQ.w3.trim()) {
+                  setBuilderError("יש למלא את כל השדות כדי להוסיף שאלה.");
                   return;
               }
-              setIsGenerating(true);
-              setGenError("");
+              setCustomQs([...customQs, { ...newQ }]);
+              setNewQ({ q: "", c: "", w1: "", w2: "", w3: "" });
+              setBuilderError("");
+          };
 
-              try {
-                  const generatedArray = await generateAIQuestions(genInput);
-                  if (!generatedArray || generatedArray.length === 0) {
-                      throw new Error("לא נוצרו שאלות. נסו שוב.");
-                  }
-
-                  const newQuestions = { quarter1: [], quarter2: [], quarter3: [], quarter4: [] };
-                  generatedArray.forEach((q, i) => {
-                      const qNum = (i % 4) + 1;
-                      newQuestions[`quarter${qNum}`].push(q);
-                  });
-
-                  let activeQuartersCount = 0;
-                  for (let i = 1; i <= 4; i++) {
-                      if (newQuestions[`quarter${i}`].length > 0) activeQuartersCount++;
-                  }
-
-                  setTotalQuarters(activeQuartersCount);
-                  setGameQuestions(newQuestions);
-                  
-                  setScore({ player: 0, rival: 0 });
-                  setQuarter(1);
-                  setQIdx(0);
-                  setScreen("playing");
-                  audio.init();
-
-              } catch (err) {
-                  console.error(err);
-                  setGenError("הייתה בעיה ביצירת השאלות. אנא נסו שוב או בדקו את החיבור.");
-              } finally {
-                  setIsGenerating(false);
+          const handleStartCustomGame = () => {
+              if (customQs.length === 0) {
+                  setBuilderError("הוסיפו לפחות שאלה אחת כדי להתחיל.");
+                  return;
               }
+
+              const newQuestions = { quarter1: [], quarter2: [], quarter3: [], quarter4: [] };
+              
+              // פונקציית ערבוב פשוטה לתשובות
+              customQs.forEach((cq, i) => {
+                  let options = [cq.c, cq.w1, cq.w2, cq.w3];
+                  // Fisher-Yates shuffle
+                  for (let j = options.length - 1; j > 0; j--) {
+                      const k = Math.floor(Math.random() * (j + 1));
+                      [options[j], options[k]] = [options[k], options[j]];
+                  }
+                  
+                  const correctIdx = options.indexOf(cq.c);
+                  const finalQ = { question: cq.q, options: options, correct: correctIdx };
+                  
+                  // חלוקה לרבעים
+                  const qNum = (i % 4) + 1;
+                  newQuestions[`quarter${qNum}`].push(finalQ);
+              });
+
+              let activeQuartersCount = 0;
+              for (let i = 1; i <= 4; i++) {
+                  if (newQuestions[`quarter${i}`].length > 0) activeQuartersCount++;
+              }
+
+              setTotalQuarters(activeQuartersCount);
+              setGameQuestions(newQuestions);
+              
+              setScore({ player: 0, rival: 0 });
+              setQuarter(1);
+              setQIdx(0);
+              setScreen("playing");
+              audio.init();
           };
 
           const fontStyle = { fontFamily: "'Fredoka', sans-serif" };
 
           const responsiveMain = {
             ...styles.main,
-            background: (screen === "title" || screen === "generator") ? THEMES[1].bg : (theme ? theme.bg : THEMES[1].bg),
+            background: (screen === "title" || screen === "builder") ? THEMES[1].bg : (theme ? theme.bg : THEMES[1].bg),
             ...fontStyle,
             flexDirection: isMobile ? "column-reverse" : "row", 
             justifyContent: isMobile ? "flex-end" : "space-between",
@@ -689,7 +656,6 @@
             gap: isMobile ? 10 : 20
           };
 
-          // כפתור חזור הביתה
           const HomeButton = () => (
               screen !== "title" && (
                   <button 
@@ -718,7 +684,7 @@
                       textShadow: "4px 4px 0px rgba(0,0,0,0.1), -2px -2px 0px white",
                       fontWeight: 700, zIndex: 1, textAlign: "center"
                   }}>קולעים לסל</h1>
-                  <h2 style={{fontSize: isMobile ? 24 : 35, color: "#555", marginTop: 0, fontWeight: 600, zIndex: 1, textAlign: "center"}}>משחק ניבים ופתגמים</h2>
+                  <h2 style={{fontSize: isMobile ? 24 : 35, color: "#555", marginTop: 0, fontWeight: 600, zIndex: 1, textAlign: "center"}}>משחק מילים ומושגים</h2>
                   
                   <div style={{display: "flex", flexDirection: isMobile ? "column" : "row", gap: "20px", zIndex: 1, marginTop: "20px"}}>
                       <button onClick={() => {
@@ -729,43 +695,50 @@
                           setScreen("playing");
                       }} style={styles.btn}>התחל משחק</button>
                       
-                      <button onClick={() => setScreen("generator")} style={{...styles.btn, background: C.red}}>צור משחק משלך (מחולל)</button>
+                      <button onClick={() => setScreen("builder")} style={{...styles.btn, background: C.red}}>יצירת משחק אישי למורה</button>
                   </div>
               </div>
           );
 
-          if (screen === "generator") return (
+          if (screen === "builder") return (
               <div style={{...styles.main, background: THEMES[1].bg, ...fontStyle}}>
                   <HomeButton />
                   <CreatorCredit />
-                  <div style={{
+                  <div className="scrollable-container" style={{
                       background: "rgba(255,255,255,0.95)", padding: "30px", borderRadius: "20px", 
                       boxShadow: "0 10px 30px rgba(0,0,0,0.1)", maxWidth: "600px", width: "90%", zIndex: 1,
-                      display: "flex", flexDirection: "column", gap: "15px", maxHeight: "90vh", overflowY: "auto"
+                      display: "flex", flexDirection: "column", gap: "15px", maxHeight: "90vh", overflowY: "auto",
+                      boxSizing: "border-box"
                   }}>
-                      <h2 style={{textAlign: "center", margin: 0, color: C.red, fontSize: "32px"}}>מחולל המשחקים ה-חכם! 🧠</h2>
-                      <p style={{textAlign: "center", fontSize: "18px", margin: "0 0 10px 0"}}>
-                          הכניסו לכאן מילים, ניבים או פתגמים חדשים (אפשר עם פסיקים או שורות חדשות). המערכת תייצר עבורכם שאלות ותשובות אוטומטית!
+                      <h2 style={{textAlign: "center", margin: 0, color: C.red, fontSize: "32px"}}>בניית משחק חדש 🛠️</h2>
+                      <p style={{textAlign: "center", fontSize: "16px", margin: "0 0 10px 0", color: "#555"}}>
+                          הכניסי לכאן את השאלות שלך. התשובות יעורבבו אוטומטית בזמן המשחק!
                       </p>
                       
-                      <textarea 
-                          value={genInput} 
-                          onChange={(e) => setGenInput(e.target.value)}
-                          placeholder="לדוגמה: יצא קרח מכאן ומכאן, טמן ידו בצלחת, עקב אכילס..."
-                          style={{
-                              width: "100%", height: "150px", padding: "15px", borderRadius: "10px",
-                              border: "2px solid #ccc", fontSize: "18px", fontFamily: "'Fredoka', sans-serif",
-                              resize: "none", boxSizing: "border-box"
-                          }}
-                          disabled={isGenerating}
-                      />
+                      <div style={{background: "#fdfdfd", padding: "15px", borderRadius: "15px", border: "1px solid #eee", display: "flex", flexDirection: "column", gap: "10px"}}>
+                          <input className="teacher-input" placeholder="השאלה או המושג..." value={newQ.q} onChange={e=>setNewQ({...newQ, q: e.target.value})} />
+                          <input className="teacher-input" style={{borderColor: "#81c784", background: "#f1f8e9"}} placeholder="תשובה נכונה" value={newQ.c} onChange={e=>setNewQ({...newQ, c: e.target.value})} />
+                          <input className="teacher-input" placeholder="מסיח (תשובה שגויה) 1" value={newQ.w1} onChange={e=>setNewQ({...newQ, w1: e.target.value})} />
+                          <input className="teacher-input" placeholder="מסיח (תשובה שגויה) 2" value={newQ.w2} onChange={e=>setNewQ({...newQ, w2: e.target.value})} />
+                          <input className="teacher-input" placeholder="מסיח (תשובה שגויה) 3" value={newQ.w3} onChange={e=>setNewQ({...newQ, w3: e.target.value})} />
+                          
+                          <button onClick={handleAddCustomQ} style={{
+                              padding: "10px", borderRadius: "10px", background: "#333", color: "white", 
+                              border: "none", fontSize: "18px", fontFamily: "'Fredoka', sans-serif", cursor: "pointer", marginTop: "5px"
+                          }}>
+                              + הוספי שאלה למשחק
+                          </button>
+                      </div>
+
+                      <div style={{textAlign: "center", fontSize: "18px", fontWeight: "bold", color: "#333"}}>
+                          סה"כ שאלות שהוכנסו: <span style={{color: C.red}}>{customQs.length}</span>
+                      </div>
                       
-                      {genError && <div style={{color: "red", fontWeight: "bold", textAlign: "center"}}>{genError}</div>}
+                      {builderError && <div style={{color: "red", fontWeight: "bold", textAlign: "center"}}>{builderError}</div>}
                       
-                      <div style={{display: "flex", gap: "15px", justifyContent: "center"}}>
-                          <button onClick={goHome} style={{...styles.btn, background: "#888", padding: "15px 30px", fontSize: "20px", marginTop: 0}} disabled={isGenerating}>חזור</button>
-                          <button onClick={handleGenerate} style={{...styles.btn, background: C.red, color: "white", padding: "15px 30px", fontSize: "20px", marginTop: 0}} disabled={isGenerating}>
-                              {isGenerating ? "מייצר קסמים... ⏳" : "צור משחק עכשיו! ✨"}
+                      <div style={{display: "flex", gap: "15px", justifyContent: "center", marginTop: "10px"}}>
+                          <button onClick={handleStartCustomGame} style={{...styles.btn, background: C.red, color: "white", padding: "15px 30px", fontSize: "20px", marginTop: 0, width: "100%"}}>
+                              התחל משחק עם שאלות אלו! ✨
                           </button>
                       </div>
                   </div>
@@ -802,7 +775,7 @@
                   <CreatorCredit />
                   
                   {/* Right/Bottom: Questions */}
-                  <div className="questions-container" style={{
+                  <div className="scrollable-container" style={{
                       flex: 1, background: theme.ui, borderRadius: 20, padding: isMobile ? 15 : 20, 
                       margin: isMobile ? "0" : 10, display: "flex", flexDirection: "column", 
                       justifyContent: "center", width: "100%", height: isMobile ? "auto" : "100%",
